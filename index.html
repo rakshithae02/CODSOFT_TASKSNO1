@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RuleBot — Rule-Based Chatbot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0d0b08;
+    --panel: #1c1712;
+    --panel-edge: #2c2318;
+    --amber: #ffb000;
+    --amber-dim: #8b6a3f;
+    --amber-faint: #5c4527;
+    --user: #8fd3e8;
+    --alert: #d9534f;
+    --font-body: 'JetBrains Mono', monospace;
+    --font-display: 'IBM Plex Mono', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% -10%, rgba(255,176,0,0.06), transparent 60%);
+    color: var(--amber);
+    font-family: var(--font-body);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .crt-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 760px;
+  }
+
+  .terminal {
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.4),
+      0 20px 60px rgba(0,0,0,0.6),
+      0 0 80px rgba(255,176,0,0.04);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 78vh;
+    min-height: 480px;
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: linear-gradient(180deg, #241c14, #1a1510);
+    border-bottom: 1px solid var(--panel-edge);
+    flex-shrink: 0;
+  }
+
+  .rule-lights { display: flex; gap: 6px; }
+  .rule-lights span {
+    width: 8px; height: 8px;
+    background: var(--amber-faint);
+    display: inline-block;
+    transition: background 0.4s ease, box-shadow 0.4s ease;
+  }
+  .rule-lights span.on {
+    background: var(--amber);
+    box-shadow: 0 0 6px var(--amber);
+  }
+
+  .titlebar-label {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    color: var(--amber-dim);
+    text-transform: uppercase;
+  }
+
+  .titlebar-status {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--amber-faint);
+    letter-spacing: 0.04em;
+  }
+
+  .screen {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 20px 8px;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .screen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.12) 0px,
+      rgba(0,0,0,0.12) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode: multiply;
+    opacity: 0.35;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen::before { display: none; }
+  }
+
+  .line { margin-bottom: 10px; white-space: pre-wrap; word-break: break-word; }
+  .line .who { font-weight: 700; }
+  .line.bot .who { color: var(--amber); }
+  .line.user .who { color: var(--user); }
+  .line.system { color: var(--amber-dim); font-size: 12.5px; }
+  .line.system .who { color: var(--amber-dim); }
+  .line.error { color: var(--alert); }
+
+  .cursor-blink {
+    display: inline-block;
+    width: 8px; height: 15px;
+    background: var(--amber);
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .inputbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--panel-edge);
+    background: #171310;
+    flex-shrink: 0;
+  }
+
+  .prompt-glyph {
+    color: var(--amber);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  #userInput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--user);
+    font-family: var(--font-body);
+    font-size: 14.5px;
+    caret-color: var(--user);
+  }
+  #userInput::placeholder { color: var(--amber-faint); }
+  #userInput:disabled { opacity: 0.4; }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 20px 14px;
+    border-top: 1px solid var(--panel-edge);
+    background: #14100c;
+  }
+
+  .toolbar button {
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    color: var(--amber-dim);
+    background: transparent;
+    border: 1px solid var(--amber-faint);
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .toolbar button:hover {
+    color: var(--amber);
+    border-color: var(--amber-dim);
+  }
+  .toolbar button:focus-visible,
+  #userInput:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .screen::-webkit-scrollbar { width: 8px; }
+  .screen::-webkit-scrollbar-track { background: transparent; }
+  .screen::-webkit-scrollbar-thumb { background: var(--amber-faint); border-radius: 4px; }
+
+  @media (max-width: 480px) {
+    .terminal { height: 88vh; min-height: 420px; }
+    .screen { font-size: 13px; padding: 14px 14px 6px; }
+    .titlebar-status { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="crt-wrap">
+  <div class="terminal">
+    <div class="titlebar">
+      <div class="rule-lights" id="ruleLights"></div>
+      <div class="titlebar-label">rulebot v2.0 — rule engine</div>
+      <div class="titlebar-status" id="titlebarStatus">booting…</div>
+    </div>
+    <div class="screen" id="screen"></div>
+    <div class="inputbar">
+      <span class="prompt-glyph">&gt;</span>
+      <input id="userInput" type="text" autocomplete="off" placeholder="booting rule engine…" disabled />
+    </div>
+    <div class="toolbar">
+      <button id="helpBtn">? see rules</button>
+      <button id="resetBtn">+ new chat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const screen = document.getElementById('screen');
+  const input = document.getElementById('userInput');
+  const ruleLights = document.getElementById('ruleLights');
+  const titlebarStatus = document.getElementById('titlebarStatus');
+  const BOT_NAME = 'RuleBot';
+
+  let userName = null;
+  let history = [];
+  let awaitingExitConfirm = false;
+
+  // ---------- Rule set (mirrors the Python rules 1:1) ----------
+  const NAME_PATTERNS = [/\bmy name is (\w+)/i, /\bi am (\w+)/i, /\bi'm (\w+)/i, /\bcall me (\w+)/i];
+
+  const rules = [
+    { patterns: [/\bhello\b/i, /\bhi\b/i, /\bhey\b/i],
+      responses: ["Hello{name}! 👋 How can I help you today?", "Hi{name}! What's on your mind?", "Hey there{name}! Great to see you."] },
+    { patterns: [/\bwhat is your name\b/i, /\bwho are you\b/i],
+      responses: [() => `I'm ${BOT_NAME}, a simple rule-based chatbot. 🤖`, () => `My name is ${BOT_NAME}. I chat using predefined rules!`] },
+    { patterns: [/\bhow are you\b/i, /\bhow('?s| is) it going\b/i],
+      responses: ["I'm just a program, but I'm running smoothly! 😄 How about you?", "Doing great, thanks for asking! How are you feeling today?"] },
+    { patterns: [/\bi('m| am) (sad|upset|depressed|down|tired|stressed)\b/i],
+      responses: ["I'm sorry to hear that{name}. Want to talk about it, or maybe hear a joke to lighten the mood?", "That sounds tough{name}. Take it one step at a time — I'm here if you want to chat."] },
+    { patterns: [/\bi('m| am) (happy|great|good|excited|awesome)\b/i],
+      responses: ["That's wonderful to hear{name}! 🎉 What's making you feel that way?", "Love that energy{name}! Keep it going."] },
+    { patterns: NAME_PATTERNS, isNameCapture: true,
+      responses: ["Nice to meet you, {captured}! 😊 I'll remember that.", "Great, {captured}! How can I help you today?"] },
+    { patterns: [/\bstor(?:y|ies)\b/i, /\bstorytime\b/i, /\btell (?:me )?a story\b/i, /\bbedtime story\b/i],
+      responses: [
+        "Once, a small lantern-bot named Wick wandered a city where every streetlight had gone dark. He didn't have much light to give, but he walked every street anyway — and by morning, ten other lanterns had lit themselves just to keep him company. 🏮",
+        "High above the rooftops lived a cloud that collected lost socks. Nobody knew why, but on rainy days single socks would drift down onto doorsteps — reunited, a little damp, with the people who'd missed them. ☁️🧦",
+        "The library had one rule the cat enforced strictly: no book left face-down. She'd knock them shut with her paw and sit on top until somebody apologized to the spine. 📚🐈",
+        "A tired coder once found a bug so old it had grown moss. She almost gave up — until she realized it wasn't broken, just waiting patiently for someone to finally ask it the right question. 🐛💻",
+        "A seed buried deep in the mountains dreamed every night of a sea it had never seen. One spring it finally sprouted, and the wind carried its very first leaf all the way down to the shore. 🌱🌊"
+      ] },
+    { patterns: [/\btime\b/i],
+      responses: [() => `The current time is ${new Date().toLocaleTimeString()}. 🕒`] },
+    { patterns: [/\bdate\b/i, /\btoday\b/i],
+      responses: [() => `Today's date is ${new Date().toISOString().slice(0,10)}. 📅`] },
+    { patterns: [/\bweather\b/i],
+      responses: ["I can't check live weather, but I hope it's nice out there{name}! ☀️", "No internet access here, so I can't check the weather — but stay prepared either way!"] },
+    { patterns: [/\bjokes?\b/i, /\bfunny\b/i, /\bmake me laugh\b/i],
+      responses: ["Why do programmers prefer dark mode? Because light attracts bugs! 🐛", "I told my computer I needed a break, and it said 'No problem, I'll go to sleep.' 😴", "Why do Java developers wear glasses? Because they don't C#. 👓"] },
+    { patterns: [/\bfun facts?\b/i, /\btell me something\b/i, /\brandom fact\b/i, /\bdid you know\b/i],
+      responses: ["Honey never spoils — archaeologists have found 3000-year-old honey that's still edible! 🍯", "Octopuses have three hearts and blue blood. 🐙", "A day on Venus is longer than a year on Venus! 🪐"] },
+    { patterns: [/\bcompliment\b/i, /\bsay something nice\b/i],
+      responses: ["You're doing great, just by showing up and trying things out! 🌟", "You have excellent taste in chatbots. 😉"] },
+    { patterns: [/\bwhat can you do\b/i, /\bhelp\b/i],
+      responses: ["I can chat about the time, date, tell jokes, fun facts and short stories, do arithmetic — even with huge numbers or parentheses — and remember your name. Try '(148 + 52) * 3', '2^12', or 'tell me a story'!"] },
+    { patterns: [/^(?=.*\d)(?=.*[+\-*/^])[0-9+\-*/^().\s]+$/], isMath: true, responses: [] },
+    { patterns: [/\byes\b/i], responses: ["Great, glad to hear it!", "Awesome, let's keep going."] },
+    { patterns: [/\bno\b/i], responses: ["No worries, that's okay.", "Alright, no problem at all."] },
+    { patterns: [/\bhow old are you\b/i, /\byour age\b/i],
+      responses: ["I don't have an age — I'm just lines of code! But I feel timeless. ⏳"] },
+    { patterns: [/\bthank(s| you)\b/i], responses: ["You're welcome{name}!", "Happy to help!", "Anytime!"] },
+    { patterns: [/\bbye\b/i, /\bexit\b/i, /\bquit\b/i],
+      responses: ["Goodbye{name}! Have a great day. 👋", "See you later{name}!"] },
+  ];
+
+  const fallbacks = [
+    "I'm not sure I understand. Could you rephrase that?",
+    "Interesting, tell me more.",
+    "I don't have a rule for that yet — try asking for 'help' to see what I can do!"
+  ];
+
+  function format(template, captured){
+    const namePart = userName ? ` ${userName}` : '';
+    return template.replace('{name}', namePart).replace('{captured}', captured || '');
+  }
+
+  // ---------- General arithmetic engine ----------
+  // Supports +, -, *, /, ^, parentheses, decimals, and arbitrarily large
+  // integers (via BigInt) so things like "123456789012345 * 987654321098765"
+  // come back exact instead of losing precision.
+  function tokenize(expr){
+    const tokens = [];
+    let i = 0;
+    while (i < expr.length){
+      const ch = expr[i];
+      if (/\s/.test(ch)){ i++; continue; }
+      if (/[0-9.]/.test(ch)){
+        let j = i;
+        while (j < expr.length && /[0-9.]/.test(expr[j])) j++;
+        tokens.push({ type: 'num', value: expr.slice(i, j) });
+        i = j;
+        continue;
+      }
+      if ('+-*/^()'.includes(ch)){
+        tokens.push({ type: 'op', value: ch });
+        i++;
+        continue;
+      }
+      throw new Error('unexpected character: ' + ch);
+    }
+    return tokens;
+  }
+
+  function parseExpression(tokens){
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const consume = () => tokens[pos++];
+
+    function parseAdd(){
+      let node = parseMul();
+      while (peek() && (peek().value === '+' || peek().value === '-')){
+        const op = consume().value;
+        node = { type: 'bin', op, left: node, right: parseMul() };
+      }
+      return node;
+    }
+    function parseMul(){
+      let node = parsePow();
+      while (peek() && (peek().value === '*' || peek().value === '/')){
+        const op = consume().value;
+        node = { type: 'bin', op, left: node, right: parsePow() };
+      }
+      return node;
+    }
+    function parsePow(){
+      const node = parseUnary();
+      if (peek() && peek().value === '^'){
+        consume();
+        return { type: 'bin', op: '^', left: node, right: parsePow() }; // right-associative
+      }
+      return node;
+    }
+    function parseUnary(){
+      if (peek() && peek().value === '-'){
+        consume();
+        return { type: 'neg', value: parseUnary() };
+      }
+      return parsePrimary();
+    }
+    function parsePrimary(){
+      const tok = peek();
+      if (!tok) throw new Error('unexpected end of expression');
+      if (tok.type === 'num'){ consume(); return { type: 'num', value: tok.value }; }
+      if (tok.value === '('){
+        consume();
+        const node = parseAdd();
+        if (!peek() || peek().value !== ')') throw new Error('missing closing parenthesis');
+        consume();
+        return node;
+      }
+      throw new Error('unexpected token');
+    }
+
+    const result = parseAdd();
+    if (pos !== tokens.length) throw new Error('unexpected trailing input');
+    return result;
+  }
+
+  function evalFloat(node){
+    if (node.type === 'num') return parseFloat(node.value);
+    if (node.type === 'neg') return -evalFloat(node.value);
+    const l = evalFloat(node.left), r = evalFloat(node.right);
+    switch (node.op){
+      case '+': return l + r;
+      case '-': return l - r;
+      case '*': return l * r;
+      case '/': if (r === 0) throw new Error('divzero'); return l / r;
+      case '^': return Math.pow(l, r);
+    }
+  }
+
+  function evalBig(node){
+    if (node.type === 'num'){
+      if (node.value.includes('.')) throw new Error('not-integer');
+      return BigInt(node.value);
+    }
+    if (node.type === 'neg') return -evalBig(node.value);
+    const l = evalBig(node.left), r = evalBig(node.right);
+    switch (node.op){
+      case '+': return l + r;
+      case '-': return l - r;
+      case '*': return l * r;
+      case '/':
+        if (r === 0n) throw new Error('divzero');
+        if (l % r !== 0n) throw new Error('not-exact');
+        return l / r;
+      case '^':
+        if (r < 0n) throw new Error('neg-exponent');
+        return l ** r;
+    }
+  }
+
+  function calculate(expr){
+    let ast;
+    try {
+      ast = parseExpression(tokenize(expr));
+    } catch (e) {
+      return "Hmm, that expression looks off — try something like '(12 + 8) * 3' or '2^10'.";
+    }
+    // Prefer exact BigInt math (handles arbitrarily large integers precisely).
+    try {
+      const big = evalBig(ast);
+      return `That equals ${big.toString()}. 🧮`;
+    } catch (e) {
+      if (e.message === 'divzero') return "Whoa, can't divide by zero! 🚫";
+      // fall through to floating-point for decimals / inexact division
+    }
+    try {
+      const val = evalFloat(ast);
+      if (!isFinite(val)) return "Whoa, can't divide by zero! 🚫";
+      const result = Number.isInteger(val) ? val : Math.round(val * 1e6) / 1e6;
+      return `That equals ${result}. 🧮`;
+    } catch (e) {
+      return "Whoa, can't divide by zero! 🚫";
+    }
+  }
+
+  function getResponse(userInput){
+    const text = userInput.toLowerCase().trim();
+    for (const rule of rules){
+      for (const pattern of rule.patterns){
+        const match = text.match(pattern);
+        if (match){
+          if (rule.isMath) return calculate(text);
+          if (rule.isNameCapture) userName = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+          const resp = rule.responses[Math.floor(Math.random() * rule.responses.length)];
+          if (typeof resp === 'function') return resp();
+          return format(resp, userName);
+        }
+      }
+    }
+    return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+  }
+
+  // ---------- Rendering ----------
+  function addLine(who, text, cls){
+    const div = document.createElement('div');
+    div.className = `line ${cls}`;
+    const whoSpan = `<span class="who">${who}: </span>`;
+    div.innerHTML = whoSpan + escapeHtml(text);
+    screen.appendChild(div);
+    screen.scrollTop = screen.scrollHeight;
+    return div;
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function typeBotLine(text, cls, done){
+    cls = cls || 'bot';
+    const div = document.createElement('div');
+    div.className = `line ${cls}`;
+    div.innerHTML = `<span class="who">${BOT_NAME}: </span><span class="txt"></span><span class="cursor-blink"></span>`;
+    screen.appendChild(div);
+    const txtSpan = div.querySelector('.txt');
+    const cursor = div.querySelector('.cursor-blink');
+    let i = 0;
+    const speed = 14;
+    function step(){
+      if (i < text.length){
+        txtSpan.textContent += text[i];
+        i++;
+        screen.scrollTop = screen.scrollHeight;
+        setTimeout(step, speed);
+      } else {
+        cursor.remove();
+        if (done) done();
+      }
+    }
+    step();
+  }
+
+  function respondTo(userText){
+    history.push({ who: 'You', text: userText });
+    const lower = userText.toLowerCase();
+
+    if (awaitingExitConfirm){
+      awaitingExitConfirm = false;
+      if (/^y/.test(lower.trim())){
+        input.disabled = true;
+        input.placeholder = 'session ended — click restart to chat again';
+        typeBotLine("Chat log saved. See you next time! 🌟", 'system', () => {
+          history.push({ who: BOT_NAME, text: "Chat log saved. See you next time! 🌟" });
+        });
+        return;
+      } else {
+        typeBotLine("Great, let's keep chatting!");
+        history.push({ who: BOT_NAME, text: "Great, let's keep chatting!" });
+        return;
+      }
+    }
+
+    if (/\bbye\b|\bexit\b|\bquit\b/i.test(lower)){
+      const resp = getResponse(userText);
+      typeBotLine(resp, 'bot', () => {
+        history.push({ who: BOT_NAME, text: resp });
+        addLine('System', 'Are you sure you want to leave? (y/n)', 'system');
+        history.push({ who: 'System', text: 'Are you sure you want to leave? (y/n)' });
+        awaitingExitConfirm = true;
+      });
+      return;
+    }
+
+    const resp = getResponse(userText);
+    typeBotLine(resp);
+    history.push({ who: BOT_NAME, text: resp });
+  }
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){
+      const val = input.value.trim();
+      if (!val) return;
+      addLine('You', val, 'user');
+      input.value = '';
+      respondTo(val);
+    }
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', () => {
+    if (input.disabled) return;
+    addLine('You', 'help', 'user');
+    respondTo('help');
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => location.reload());
+
+  // ---------- Boot sequence (signature moment) ----------
+  // Lights animate for a beat, then the bot greets you directly —
+  // no printed system chatter cluttering the scrollback.
+  const totalLights = 6;
+  let litCount = 0;
+
+  function runBoot(){
+    if (litCount >= totalLights){
+      titlebarStatus.textContent = 'online';
+      typeBotLine(`Hi! I'm ${BOT_NAME}. Type 'bye' to exit, or 'help' to see what I can do.`, 'bot', () => {
+        history.push({ who: BOT_NAME, text: `Hi! I'm ${BOT_NAME}. Type 'bye' to exit, or 'help' to see what I can do.` });
+      });
+      input.disabled = false;
+      input.placeholder = 'type a message…';
+      input.focus();
+      return;
+    }
+    const lights = ruleLights.querySelectorAll('span');
+    lights[litCount].classList.add('on');
+    litCount++;
+    setTimeout(runBoot, 120);
+  }
+
+  for (let k = 0; k < totalLights; k++){
+    const light = document.createElement('span');
+    ruleLights.appendChild(light);
+  }
+  runBoot();
+})();
+</script>
+</body>
+</html>
